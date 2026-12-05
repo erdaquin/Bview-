@@ -2,30 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <title>Bview</title>
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.js"></script>
+  <link rel="stylesheet" href="./style.css?v=2">
+  <script type="module" src="./app.js?v=2"></script>
 </head>
 <body>
   <header>
     <div class="bar">
       <a class="brand" href="#">Bview</a>
-      <nav aria-label="Main navigation">
-        <a id="gallery-link" href="#">Browse</a>
-        <a id="settings-link" href="#settings">Settings</a>
-      </nav>
     </div>
   </header>
   <main>
     <section id="browse" aria-labelledby="browse-title">
       <p class="source" id="source"></p>
       <h1 id="browse-title">Browse posts</h1>
-      <form id="search" role="search">
-        <input id="tags" type="search" aria-label="Search tags" placeholder="Search tags" spellcheck="false">
-        <button type="submit">Search</button>
-      </form>
       <div class="grid" id="grid"></div>
       <div class="feed-footer">
         <p id="feed-status" role="status"></p>
@@ -33,8 +25,16 @@
       </div>
       <div id="sentinel" aria-hidden="true"></div>
     </section>
+    <nav class="dock" aria-label="Gallery controls">
+      <a class="button secondary icon" id="settings-link" href="#settings" aria-label="Settings" title="Settings">⚙</a>
+      <form id="search" role="search">
+        <input id="tags" type="search" aria-label="Search tags" placeholder="Search tags" spellcheck="false">
+        <button type="submit">Search</button>
+      </form>
+      <button class="icon secondary" id="favorites" type="button" aria-label="Browse favorites" aria-pressed="false" title="Favorites">♥</button>
+    </nav>
     <section id="settings" aria-labelledby="settings-title" hidden>
-      <h1 id="settings-title">Settings</h1>
+      <div class="settings-heading"><h1 id="settings-title">Settings</h1><a class="button secondary" id="gallery-link" href="#">Done</a></div>
       <form id="connection">
         <label>Website
           <input name="site" type="url" required placeholder="https://e926.net" aria-describedby="site-help">
@@ -42,8 +42,19 @@
         <p id="site-help">Enter the HTTPS address of a site that supports the e621 API.</p>
         <label>Username<input name="username" autocomplete="username" spellcheck="false"></label>
         <label>API key<input name="key" type="password" autocomplete="off" spellcheck="false" aria-describedby="key-help"></label>
-        <p id="key-help">Favorites need a username and API key. The key stays in this tab for the session and is sent to the selected website when you favorite a post.</p>
-        <button type="submit">Save connection</button>
+        <p id="key-help">Favorites need a username and API key. The key stays in this tab for the session and is sent to the selected website when you use account features.</p>
+        <div class="settings-options">
+          <label>Posts per request<select name="limit"><option>24</option><option>48</option><option>75</option><option>100</option></select></label>
+          <label>Thumbnail size<select name="thumb"><option value="preview">Small</option><option value="sample">Medium</option><option value="original">Original</option></select></label>
+        </div>
+        <label>Tile spacing<input name="gap" type="range" min="0" max="14"></label>
+        <div class="settings-actions">
+          <button type="submit">Save settings</button>
+          <button id="export" class="secondary" type="button">Export</button>
+          <button id="import" class="secondary" type="button">Import</button>
+          <input id="import-file" type="file" accept=".json,application/json" hidden>
+          <button id="reset" class="secondary" type="button">Clear local settings</button>
+        </div>
         <p id="settings-status" role="status"></p>
       </form>
     </section>
@@ -60,9 +71,17 @@
     </div>
     <div class="viewer-actions">
       <button id="favorite" type="button">♡ Add to faves</button>
+      <button id="show-tags" class="secondary" type="button" aria-controls="tag-sheet" aria-expanded="false">Tags</button>
+      <select id="timer" aria-label="Slideshow timer">
+        <option value="0">Timer off</option><option value="3">3 sec</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="20">20 sec</option>
+      </select>
       <a id="post-link" class="button secondary" target="_blank" rel="noopener noreferrer">Open image page ↗</a>
     </div>
     <p id="viewer-status" role="status"></p>
+    <section id="tag-sheet" hidden aria-label="Post tags">
+      <div class="settings-heading"><h2>Post tags</h2><button id="close-tags" class="secondary" type="button">Done</button></div>
+      <div id="post-tags"></div>
+    </section>
   </dialog>
 </body>
 </html>
