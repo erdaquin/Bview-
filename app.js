@@ -43,7 +43,11 @@ function storedConnection() {
   }
 }
 
-let connection = { ...preferences(storedConnection()), key: '' };
+const savedConnection = storedConnection();
+let connection = {
+  ...preferences(savedConnection),
+  key: siteOrigin(savedConnection.site) && typeof savedConnection.key === 'string' ? savedConnection.key : '',
+};
 let favoritesMode = false;
 let timer;
 let feed;
@@ -432,14 +436,15 @@ form.addEventListener('submit', (event) => {
     ...Object.fromEntries(values), site: origin, gap: Number(values.get('gap')),
   });
   connection = { ...settings, key };
-  try {
-    localStorage.setItem('bview.connection', JSON.stringify(settings));
-  } catch {
-    status.textContent = 'Connection saved for this tab.';
-  }
   applySpacing();
   feed?.controller.abort();
   feed = null;
+  try {
+    localStorage.setItem('bview.connection', JSON.stringify(connection));
+  } catch {
+    status.textContent = 'Saved for this tab. Browser storage was unavailable.';
+    return;
+  }
   location.hash = '';
 });
 
