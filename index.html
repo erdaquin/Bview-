@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Bview</title>
-  <link rel="stylesheet" href="./style.css?v=2">
-  <script type="module" src="./app.js?v=3"></script>
+  <link rel="stylesheet" href="./style.css?v=5">
+  <script type="module" src="./app.js?v=5"></script>
 </head>
 <body>
   <header>
@@ -60,26 +60,23 @@
     </section>
   </main>
   <dialog id="viewer" aria-label="Post slideshow">
-    <div class="viewer-header">
-      <span id="position"></span>
-      <button id="close" type="button" aria-label="Close slideshow" autofocus>✕</button>
-    </div>
-    <div class="viewer-content">
-      <button id="prev" type="button" aria-label="Previous post">‹</button>
-      <div id="media"></div>
-      <button id="next" type="button" aria-label="Next post">›</button>
-    </div>
-    <div class="viewer-actions">
-      <button id="favorite" type="button">♡ Add to faves</button>
-      <button id="show-tags" class="secondary" type="button" aria-controls="tag-sheet" aria-expanded="false">Tags</button>
-      <select id="timer" aria-label="Slideshow timer">
-        <option value="0">Timer off</option><option value="3">3 sec</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="20">20 sec</option>
-      </select>
-      <a id="post-link" class="button secondary" target="_blank" rel="noopener noreferrer">Open image page ↗</a>
-    </div>
+    <span id="position"></span>
+    <div id="media"></div>
     <p id="viewer-status" role="status"></p>
+    <div class="viewer-actions" role="group" aria-label="Image controls">
+      <button id="close" class="secondary" type="button" aria-label="Close slideshow" title="Close slideshow" autofocus><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <button id="favorite" class="secondary" type="button" aria-label="Add to favorites" title="Add to favorites"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 5.9a5.2 5.2 0 0 0-7.4 0L12 7.3l-1.4-1.4a5.2 5.2 0 0 0-7.4 7.4l1.4 1.4L12 22l7.4-7.3 1.4-1.4a5.2 5.2 0 0 0 0-7.4Z"/></svg></button>
+      <button id="show-tags" class="secondary" type="button" aria-label="Show tags" title="Show tags" aria-controls="tag-sheet" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h8l10 10-7 7L3 10z"/><circle cx="7.5" cy="8" r="1"/></svg></button>
+      <label class="timer-control" title="Slideshow timer">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <select id="timer" aria-label="Slideshow timer">
+          <option value="0">Timer off</option><option value="3">3 sec</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="20">20 sec</option>
+        </select>
+      </label>
+      <a id="post-link" class="button secondary" aria-label="Open image page" title="Open image page" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7m0-7L10 14m9-2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h7"/></svg></a>
+    </div>
     <section id="tag-sheet" hidden aria-label="Post tags">
-      <div class="settings-heading"><h2>Post tags</h2><button id="close-tags" class="secondary" type="button">Done</button></div>
+      <div class="settings-heading"><h2>Post tags</h2><button id="close-tags" class="secondary" type="button" aria-label="Close tags" title="Close tags"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
       <div id="post-tags"></div>
     </section>
   </dialog>

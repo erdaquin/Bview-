@@ -260,13 +260,13 @@ function updateSlideControls() {
   const post = feed.posts[current];
   const key = favoriteKey(post);
   byId('position').textContent = 'Post #' + post.id + ' · ' + (current + 1) + ' / ' + feed.posts.length;
-  byId('prev').disabled = current === 0;
-  byId('next').disabled = current === feed.posts.length - 1 && feed.ended;
   const favorite = byId('favorite');
   const isFavorite = favoriteStates.get(key) ?? post.favorited;
   favorite.disabled = pendingFavorites.has(key);
   favorite.setAttribute('aria-pressed', String(isFavorite));
-  favorite.textContent = pendingFavorites.has(key) ? 'Saving…' : isFavorite ? '♥ Favorited' : '♡ Favorite';
+  const label = pendingFavorites.has(key) ? 'Saving favorite' : isFavorite ? 'Remove from favorites' : 'Add to favorites';
+  favorite.setAttribute('aria-label', label);
+  favorite.title = label;
   byId('show-tags').disabled = !post.tags.length;
 }
 
@@ -362,6 +362,13 @@ async function advance(delta) {
   if (target < active.posts.length) {
     current = target;
     showSlide();
+    const element = media.querySelector('img, video');
+    if (element && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      element.animate([
+        { transform: 'translateX(' + (delta * 18) + '%)', opacity: .55 },
+        { transform: 'translateX(0)', opacity: 1 },
+      ], { duration: 180, easing: 'ease-out' });
+    }
   } else if (active.failed) {
     byId('viewer-status').textContent = byId('feed-status').textContent;
   }
@@ -488,8 +495,6 @@ byId('search').addEventListener('submit', (event) => {
 });
 loadMore.addEventListener('click', () => void loadPage());
 byId('close').addEventListener('click', () => viewer.close());
-byId('prev').addEventListener('click', () => void advance(-1));
-byId('next').addEventListener('click', () => void advance(1));
 byId('favorite').addEventListener('click', () => void toggleFavorite());
 byId('favorites').addEventListener('click', () => {
   favoritesMode = !favoritesMode;
@@ -498,44 +503,68 @@ byId('favorites').addEventListener('click', () => {
 });
 byId('show-tags').addEventListener('click', () => byId('tag-sheet').hidden ? showTags() : hideTags());
 byId('close-tags').addEventListener('click', hideTags);
+function resetTimer() {
+  clearInterval(timer);
+  const select = byId('timer');
+  select.value = '0';
+  select.parentElement.removeAttribute('data-active');
+}
+
 byId('timer').addEventListener('change', (event) => {
   clearInterval(timer);
   const seconds = Number(event.target.value);
+  event.target.parentElement.toggleAttribute('data-active', seconds > 0);
   if (seconds) timer = setInterval(() => {
     if (feed.ended && current === feed.posts.length - 1) {
-      clearInterval(timer);
-      byId('timer').value = '0';
+      resetTimer();
     } else {
       void advance(1);
     }
   }, seconds * 1000);
 });
 viewer.addEventListener('close', () => {
-  swipe = null;
+  endSwipe();
   if (!viewer.open) {
-    clearInterval(timer);
-    byId('timer').value = '0';
+    resetTimer();
     hideTags();
     media.replaceChildren();
   }
 });
 viewer.addEventListener('keydown', (event) => {
-  if (event.target instanceof HTMLVideoElement) return;
+  if (event.target instanceof HTMLVideoElement || event.target instanceof HTMLSelectElement) return;
   if (['ArrowLeft', 'ArrowRight'].includes(event.key)) {
     event.preventDefault();
     void advance(event.key === 'ArrowLeft' ? -1 : 1);
   }
 });
+function endSwipe() {
+  swipe = null;
+  media.classList.remove('dragging');
+  media.style.removeProperty('--swipe-offset');
+}
+
 media.addEventListener('pointerdown', (event) => {
-  if (event.pointerType === 'mouse' || !event.isPrimary) return;
+  if (event.button !== 0 || !event.isPrimary || event.target.closest('a')) return;
+  if (event.pointerType === 'mouse' && event.target instanceof HTMLVideoElement) return;
   swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  if (!(event.target instanceof HTMLVideoElement)) media.setPointerCapture(event.pointerId);
 });
-media.addEventListener('pointercancel', () => { swipe = null; });
+media.addEventListener('pointermove', (event) => {
+  if (swipe?.id !== event.pointerId) return;
+  const x = event.clientX - swipe.x;
+  const y = event.clientY - swipe.y;
+  if (Math.abs(x) <= Math.abs(y) || Math.abs(x) < 8) return;
+  const atEdge = (x > 0 && current === 0) || (x < 0 && feed.ended && current === feed.posts.length - 1);
+  media.classList.add('dragging');
+  media.style.setProperty('--swipe-offset', (x * (atEdge ? .14 : .55)) + 'px');
+});
+media.addEventListener('pointercancel', endSwipe);
+media.addEventListener('lostpointercapture', endSwipe);
 media.addEventListener('pointerup', (event) => {
   if (swipe?.id !== event.pointerId) return;
   const x = event.clientX - swipe.x;
   const y = event.clientY - swipe.y;
-  swipe = null;
+  endSwipe();
   if (Math.abs(x) > 45 && Math.abs(x) > Math.abs(y) * 1.5) void advance(x < 0 ? 1 : -1);
   else if (y < -55 && Math.abs(y) > Math.abs(x) * 1.5) showTags();
 });
