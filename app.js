@@ -95,33 +95,56 @@ async function request(url, options) {
   return response;
 }
 
-function secureMediaURL(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
-  } catch {
-    return null;
+function mediaURLs(...values) {
+  const urls = new Set();
+  for (const value of values) {
+    if (typeof value !== 'string' || !value.trim()) continue;
+    try {
+      const url = new URL(value, connection.site);
+      if (url.protocol === 'https:' && !url.username && !url.password) urls.add(url.href);
+    } catch {
+      continue;
+    }
   }
+  return [...urls];
 }
 
 function normalizePost(post) {
   const id = Number(post?.id);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
-  const original = secureMediaURL(post.files?.original?.url ?? post.file?.url ?? post.file_url);
-  const sample = secureMediaURL(post.files?.sample?.webp ?? post.files?.sample?.jpg ?? post.sample?.url ?? post.sample_url);
-  const preview = secureMediaURL(post.files?.preview?.webp ?? post.files?.preview?.jpg ?? post.preview?.url ?? post.preview_url);
-  const video = /\.(webm|mp4)(\?|$)/i.test(original || '');
-  if (!original && !sample && !preview) return null;
-  const media = { preview, sample, original: video ? null : original };
+  const files = post.files;
+  const originals = mediaURLs(files?.original?.url, post.file?.url, post.file_url);
+  const samples = mediaURLs(files?.sample?.jpg, files?.sample?.webp, files?.sample?.url, post.sample?.url, post.sample_url);
+  const previews = mediaURLs(files?.preview?.jpg, files?.preview?.webp, files?.preview?.url, post.preview?.url, post.preview_url);
+  const video = files?.video?.has === true || /^(webm|mp4)$/i.test(files?.meta?.ext ?? post.file?.ext ?? '') ||
+    originals.some((url) => /\.(webm|mp4)$/i.test(new URL(url).pathname));
+  const variants = files?.video?.variants;
+  const videos = video ? mediaURLs(variants?.mp4?.url, variants?.mp4, files?.video?.original?.url, ...originals) : [];
+  const stills = video ? [] : originals;
+  const preferred = { preview: previews, sample: samples, original: stills }[connection.thumb];
+  const thumbnail = mediaURLs(...preferred, ...previews, ...samples, ...stills);
+  const pictures = mediaURLs(...stills, ...samples, ...previews);
   const tags = Object.values(post.tags || {}).flat().filter((tag) => typeof tag === 'string');
-  return {
-    id,
-    preview: media[connection.thumb] || preview || sample || media.original,
-    display: original || sample || preview,
-    tags,
-    video,
-    favorited: post.is_favorited === true,
-  };
+  return { id, thumbnail, pictures, videos, tags, video, favorited: post.is_favorited === true };
+}
+
+function loadMedia(element, urls, onFailure) {
+  // Try ordinary embedding first. Some CDNs require a CORS-enabled media request.
+  const attempts = urls.flatMap((url) => [{ url, cors: false }, { url, cors: true }]);
+  let index = 0;
+  function next() {
+    const attempt = attempts[index++];
+    if (!attempt) {
+      element.removeEventListener('error', next);
+      onFailure();
+      return;
+    }
+    if (attempt.cors) element.crossOrigin = 'anonymous';
+    else element.removeAttribute('crossorigin');
+    element.src = attempt.url;
+  }
+  element.addEventListener('error', next);
+  next();
 }
 
 function appendTile(post, index) {
@@ -132,17 +155,16 @@ function appendTile(post, index) {
   const fallback = document.createElement('span');
   fallback.textContent = 'Post #' + post.id;
   tile.append(fallback);
-  if (post.preview) {
+  if (post.thumbnail.length) {
     const image = new Image();
     image.alt = '';
     image.loading = 'lazy';
     image.decoding = 'async';
     fallback.hidden = true;
-    image.addEventListener('error', () => {
+    loadMedia(image, post.thumbnail, () => {
       image.hidden = true;
       fallback.hidden = false;
     });
-    image.src = post.preview;
     tile.append(image);
   }
   if (post.video) {
@@ -250,19 +272,38 @@ function updateSlideControls() {
 
 function showSlide() {
   const post = feed.posts[current];
-  const element = document.createElement(post.video ? 'video' : 'img');
-  if (post.video) {
-    element.controls = true;
-    element.playsInline = true;
-  } else {
-    element.alt = 'Post ' + post.id;
-    element.draggable = false;
+  function showPicture() {
+    const image = new Image();
+    image.alt = 'Post ' + post.id;
+    image.draggable = false;
+    media.replaceChildren(image);
+    loadMedia(image, post.pictures, () => {
+      if (media.firstChild !== image) return;
+      const url = post.videos[0] || post.pictures[0];
+      if (!url) {
+        media.textContent = 'No media URL was provided. Try opening the image page.';
+        return;
+      }
+      const link = document.createElement('a');
+      link.className = 'button secondary';
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Open media directly ↗';
+      media.replaceChildren(link);
+    });
   }
-  element.addEventListener('error', () => {
-    if (media.firstChild === element) media.textContent = 'Media unavailable. Open the image page to view it.';
-  });
-  element.src = post.display;
-  media.replaceChildren(element);
+  if (post.videos.length) {
+    const video = document.createElement('video');
+    video.controls = true;
+    video.playsInline = true;
+    media.replaceChildren(video);
+    loadMedia(video, post.videos, () => {
+      if (media.firstChild === video) showPicture();
+    });
+  } else {
+    showPicture();
+  }
   byId('post-link').href = new URL('/posts/' + post.id, connection.site).href;
   byId('viewer-status').textContent = '';
   updateSlideControls();
