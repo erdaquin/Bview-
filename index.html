@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Bview</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <a class="brand" href="#">Bview</a>
+      <nav aria-label="Main navigation">
+        <a id="gallery-link" href="#">Browse</a>
+        <a id="settings-link" href="#settings">Settings</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section id="browse" aria-labelledby="browse-title">
+      <p class="source" id="source"></p>
+      <h1 id="browse-title">Browse posts</h1>
+      <form id="search" role="search">
+        <input id="tags" type="search" aria-label="Search tags" placeholder="Search tags" spellcheck="false">
+        <button type="submit">Search</button>
+      </form>
+      <div class="grid" id="grid"></div>
+      <div class="feed-footer">
+        <p id="feed-status" role="status"></p>
+        <button id="load-more" type="button" hidden>Load more</button>
+      </div>
+      <div id="sentinel" aria-hidden="true"></div>
+    </section>
+    <section id="settings" aria-labelledby="settings-title" hidden>
+      <h1 id="settings-title">Settings</h1>
+      <form id="connection">
+        <label>Website
+          <input name="site" type="url" required placeholder="https://e926.net" aria-describedby="site-help">
+        </label>
+        <p id="site-help">Enter the HTTPS address of a site that supports the e621 API.</p>
+        <label>Username<input name="username" autocomplete="username" spellcheck="false"></label>
+        <label>API key<input name="key" type="password" autocomplete="off" spellcheck="false" aria-describedby="key-help"></label>
+        <p id="key-help">Favorites need a username and API key. The key stays in this tab for the session and is sent to the selected website when you favorite a post.</p>
+        <button type="submit">Save connection</button>
+        <p id="settings-status" role="status"></p>
+      </form>
+    </section>
+  </main>
+  <dialog id="viewer" aria-label="Post slideshow">
+    <div class="viewer-header">
+      <span id="position"></span>
+      <button id="close" type="button" aria-label="Close slideshow" autofocus>✕</button>
+    </div>
+    <div class="viewer-content">
+      <button id="prev" type="button" aria-label="Previous post">‹</button>
+      <div id="media"></div>
+      <button id="next" type="button" aria-label="Next post">›</button>
+    </div>
+    <div class="viewer-actions">
+      <button id="favorite" type="button">♡ Add to faves</button>
+      <a id="post-link" class="button secondary" target="_blank" rel="noopener noreferrer">Open image page ↗</a>
+    </div>
+    <p id="viewer-status" role="status"></p>
+  </dialog>
+</body>
+</html>
