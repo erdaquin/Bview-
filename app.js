@@ -185,9 +185,14 @@ function appendTile(post, index) {
   grid.append(tile);
 }
 
+function isFavoritesSearch(tags) {
+  return Boolean(connection.username && tags.trim().split(/\s+/).includes('faves:' + connection.username));
+}
+
 function resetFeed() {
   if (viewer.open) viewer.close();
   feed?.controller.abort();
+  favoritesMode = isFavoritesSearch(byId('tags').value);
   feed = {
     controller: new AbortController(),
     posts: [],
@@ -214,14 +219,10 @@ async function loadPage() {
   byId('feed-status').textContent = 'Loading posts…';
   try {
     const query = { limit: connection.limit, page: active.page };
-    if (!favoritesMode) query.tags = active.tags;
-    if (favoritesMode && (!connection.username || !connection.key)) {
-      throw new Error('Enter your username and API key in Settings to browse favorites.');
-    }
-    const url = apiURL(connection, favoritesMode ? '/favorites.json' : '/posts.json', query);
+    query.tags = active.tags;
+    const url = apiURL(connection, '/posts.json', query);
     const response = await request(url, {
       signal: active.controller.signal,
-      headers: favoritesMode ? accountHeaders(connection) : undefined,
     });
     const result = await response.json();
     const batch = Array.isArray(result) ? result : result.posts;
@@ -333,7 +334,6 @@ function showTags() {
     button.addEventListener('click', () => {
       const input = byId('tags');
       input.value = [...new Set([...input.value.trim().split(/\s+/).filter(Boolean), tag])].join(' ');
-      favoritesMode = false;
       resetFeed();
       window.scrollTo(0, 0);
     });
@@ -494,7 +494,6 @@ observer.observe(byId('sentinel'));
 
 byId('search').addEventListener('submit', (event) => {
   event.preventDefault();
-  favoritesMode = false;
   resetFeed();
   window.scrollTo(0, 0);
 });
@@ -502,9 +501,45 @@ loadMore.addEventListener('click', () => void loadPage());
 byId('close').addEventListener('click', () => viewer.close());
 byId('favorite').addEventListener('click', () => void toggleFavorite());
 byId('favorites').addEventListener('click', () => {
-  favoritesMode = !favoritesMode;
+  favoritesMode = isFavoritesSearch(byId('tags').value);
+  if (favoritesMode) {
+    favoritesMode = false;
+    byId('tags').value = 'order:hot';
+  } else {
+    if (!connection.username) {
+      byId('feed-status').textContent = 'Enter your username in Settings to browse favorites.';
+      return;
+    }
+    favoritesMode = true;
+    byId('tags').value = 'faves:' + connection.username;
+  }
   resetFeed();
   window.scrollTo(0, 0);
+});
+const magic = byId('magic');
+const magicMenu = byId('magic-menu');
+function closeMagicMenu() {
+  magicMenu.hidden = true;
+  magic.setAttribute('aria-expanded', 'false');
+}
+magic.addEventListener('click', () => {
+  magicMenu.hidden = !magicMenu.hidden;
+  magic.setAttribute('aria-expanded', String(!magicMenu.hidden));
+});
+magicMenu.addEventListener('click', (event) => {
+  const preset = event.target.closest('button[data-token]');
+  if (!preset) return;
+  const input = byId('tags');
+  input.value = [input.value.trim(), preset.dataset.token].filter(Boolean).join(' ');
+  closeMagicMenu();
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+});
+document.addEventListener('click', (event) => {
+  if (!event.target.closest('.magic-control')) closeMagicMenu();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !magicMenu.hidden) closeMagicMenu();
 });
 byId('show-tags').addEventListener('click', () => byId('tag-sheet').hidden ? showTags() : hideTags());
 byId('close-tags').addEventListener('click', hideTags);
