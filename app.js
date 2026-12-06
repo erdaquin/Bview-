@@ -186,7 +186,7 @@ function appendTile(post, index) {
 }
 
 function isFavoritesSearch(tags) {
-  return Boolean(connection.username && tags.trim().split(/\s+/).includes('faves:' + connection.username));
+  return Boolean(connection.username && tags.trim().split(/\s+/).includes('fav:' + connection.username));
 }
 
 function resetFeed() {
@@ -511,7 +511,7 @@ byId('favorites').addEventListener('click', () => {
       return;
     }
     favoritesMode = true;
-    byId('tags').value = 'faves:' + connection.username;
+    byId('tags').value = 'fav:' + connection.username;
   }
   resetFeed();
   window.scrollTo(0, 0);
