@@ -5,6 +5,8 @@ const media = byId('media');
 const form = byId('connection');
 const loadMore = byId('load-more');
 const searchInput = byId('tags');
+const initialTags = new URLSearchParams(location.search).get('tags');
+if (initialTags) searchInput.value = initialTags;
 const defaults = { site: 'https://e926.net', username: '', limit: 24, thumb: 'preview', gap: 7 };
 const configFields = [...Object.keys(defaults), 'key'];
 
@@ -57,6 +59,10 @@ let swipe;
 let moving = false;
 const favoriteStates = new Map();
 const pendingFavorites = new Set();
+const slideshowImageCache = new Map();
+const tagCategoryCache = new Map();
+const pendingTagCategories = new Map();
+const tagCategoryNames = ['general', 'artist', 'contributor', 'copyright', 'character', 'species', 'invalid', 'meta', 'lore'];
 let nextRequest = 0;
 let searchMarqueeFrame = 0;
 let searchMarqueeTime = 0;
@@ -157,23 +163,42 @@ function mediaURLs(...values) {
   return [...urls];
 }
 
+function tagCategoryName(category) {
+  if (typeof category === 'number') return tagCategoryNames[category] ?? null;
+  return typeof category === 'string' && tagCategoryNames.includes(category) ? category : null;
+}
+
 function normalizePost(post) {
   const id = Number(post?.id);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
   const files = post.files;
   const originals = mediaURLs(files?.original?.url, post.file?.url, post.file_url);
-  const samples = mediaURLs(files?.sample?.jpg, files?.sample?.webp, files?.sample?.url, post.sample?.url, post.sample_url);
-  const previews = mediaURLs(files?.preview?.jpg, files?.preview?.webp, files?.preview?.url, post.preview?.url, post.preview_url);
+  const samples = mediaURLs(files?.sample?.webp, files?.sample?.jpg, files?.sample?.url, post.sample?.url, post.sample_url);
+  const previews = mediaURLs(files?.preview?.webp, files?.preview?.jpg, files?.preview?.url, post.preview?.url, post.preview_url);
   const video = files?.video?.has === true || /^(webm|mp4)$/i.test(files?.meta?.ext ?? post.file?.ext ?? '') ||
     originals.some((url) => /\.(webm|mp4)$/i.test(new URL(url).pathname));
   const variants = files?.video?.variants;
   const videos = video ? mediaURLs(variants?.mp4?.url, variants?.mp4, files?.video?.original?.url, ...originals) : [];
   const stills = video ? [] : originals;
   const preferred = { preview: previews, sample: samples, original: stills }[connection.thumb];
-  const thumbnail = mediaURLs(...preferred, ...previews, ...samples, ...stills);
+  const thumbnail = mediaURLs(...previews, ...samples, ...preferred, ...stills);
   const pictures = mediaURLs(...stills, ...samples, ...previews);
-  const tags = Object.values(post.tags || {}).flat().filter((tag) => typeof tag === 'string');
-  return { id, thumbnail, pictures, videos, tags, video, favorited: post.is_favorited === true };
+  const rawTags = post.tags || {};
+  const tagValues = Array.isArray(rawTags) ? rawTags : Object.values(rawTags).flat();
+  const tagNames = [...new Set(tagValues.filter((tag) => typeof tag === 'string'))];
+  const tags = Object.fromEntries(tagCategoryNames.map((category) => [
+    category,
+    Array.isArray(rawTags[category]) ? rawTags[category].filter((tag) => typeof tag === 'string') : [],
+  ]));
+  for (const [category, names] of Object.entries(tags)) {
+    for (const name of names) tagCategoryCache.set(name, category);
+  }
+  const pools = [...new Set([
+    ...(Array.isArray(post.pools) ? post.pools : []),
+    ...(Array.isArray(post.pool_ids) ? post.pool_ids : []),
+  ].map((pool) => Number(typeof pool === 'object' && pool !== null ? pool.id : pool))
+    .filter((poolId) => Number.isSafeInteger(poolId) && poolId > 0))];
+  return { id, thumbnail, pictures, videos, tags, tagNames, pools, video, favorited: post.is_favorited === true };
 }
 
 function loadMedia(element, urls, onFailure) {
@@ -193,6 +218,87 @@ function loadMedia(element, urls, onFailure) {
   }
   element.addEventListener('error', next);
   next();
+}
+
+function cacheSlideImage(post, preload = false) {
+  if (!post.pictures.length || (preload && post.video)) return null;
+  const key = JSON.stringify([connection.site, post.id, post.pictures]);
+  const cached = slideshowImageCache.get(key);
+  if (cached) return cached;
+
+  const image = new Image();
+  image.alt = 'Post ' + post.id;
+  image.draggable = false;
+  image.decoding = 'async';
+  image.loading = 'eager';
+  slideshowImageCache.set(key, image);
+  loadMedia(image, post.pictures, () => {
+    if (slideshowImageCache.get(key) === image) slideshowImageCache.delete(key);
+    if (media.firstChild !== image) return;
+    const url = post.videos[0] || post.pictures[0];
+    if (!url) {
+      media.textContent = 'No media URL was provided. Try opening the image page.';
+      return;
+    }
+    const link = document.createElement('a');
+    link.className = 'button secondary';
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'Open media directly ↗';
+    media.replaceChildren(link);
+  });
+  return image;
+}
+
+async function loadTagCategories(names) {
+  const missing = [...new Set(names)].filter((name) => !tagCategoryCache.has(name) && !pendingTagCategories.has(name));
+  const batches = [];
+  for (let offset = 0; offset < missing.length; offset += 80) {
+    const batch = missing.slice(offset, offset + 80);
+    const task = (async () => {
+      const url = apiURL(connection, '/tags.json', {
+        'search[name]': batch.join(','),
+        limit: batch.length,
+      });
+      const response = await request(url);
+      const result = await response.json();
+      if (!Array.isArray(result)) throw new Error('The site did not return tag categories.');
+      for (const tag of result) {
+        const category = tagCategoryName(tag?.category);
+        if (typeof tag?.name === 'string' && category) tagCategoryCache.set(tag.name, category);
+      }
+      for (const name of batch) {
+        if (!tagCategoryCache.has(name)) tagCategoryCache.set(name, null);
+      }
+    })();
+    for (const name of batch) pendingTagCategories.set(name, task);
+    batches.push(task);
+  }
+  const tasks = [...new Set(names.map((name) => pendingTagCategories.get(name)).filter(Boolean))];
+  let failure;
+  try {
+    const results = await Promise.allSettled(tasks);
+    failure = results.find((result) => result.status === 'rejected');
+  } finally {
+    for (const task of batches) {
+      for (const [name, pending] of pendingTagCategories) {
+        if (pending === task) pendingTagCategories.delete(name);
+      }
+    }
+  }
+  if (failure?.status === 'rejected') throw failure.reason;
+}
+
+function preloadUpcomingImages() {
+  if (!feed) return;
+  let preloaded = 0;
+  for (let index = current + 1; index < feed.posts.length && preloaded < 3; index++) {
+    const post = feed.posts[index];
+    if (post.video || !post.pictures.length) continue;
+    cacheSlideImage(post, true);
+    preloaded++;
+  }
 }
 
 function appendTile(post, index) {
@@ -316,31 +422,18 @@ function updateSlideControls() {
   const label = pendingFavorites.has(key) ? 'Saving favorite' : isFavorite ? 'Remove from favorites' : 'Add to favorites';
   favorite.setAttribute('aria-label', label);
   favorite.title = label;
-  byId('show-tags').disabled = !post.tags.length;
+  byId('show-tags').disabled = !post.tagNames.length;
 }
 
 function showSlide() {
   const post = feed.posts[current];
   function showPicture() {
-    const image = new Image();
-    image.alt = 'Post ' + post.id;
-    image.draggable = false;
+    const image = cacheSlideImage(post);
+    if (!image) {
+      media.textContent = 'No media URL was provided. Try opening the image page.';
+      return;
+    }
     media.replaceChildren(image);
-    loadMedia(image, post.pictures, () => {
-      if (media.firstChild !== image) return;
-      const url = post.videos[0] || post.pictures[0];
-      if (!url) {
-        media.textContent = 'No media URL was provided. Try opening the image page.';
-        return;
-      }
-      const link = document.createElement('a');
-      link.className = 'button secondary';
-      link.href = url;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.textContent = 'Open media directly ↗';
-      media.replaceChildren(link);
-    });
   }
   if (post.videos.length) {
     const video = document.createElement('video');
@@ -353,6 +446,7 @@ function showSlide() {
   } else {
     showPicture();
   }
+  preloadUpcomingImages();
   byId('post-link').href = new URL('/posts/' + post.id, connection.site).href;
   byId('viewer-status').textContent = '';
   updateSlideControls();
@@ -364,26 +458,66 @@ function hideTags() {
   byId('show-tags').setAttribute('aria-expanded', 'false');
 }
 
-function showTags() {
+async function showTags() {
   const post = feed.posts[current];
-  if (!post.tags.length) {
+  if (!post.tagNames.length) {
     hideTags();
     return;
   }
-  const buttons = post.tags.map((tag) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'secondary';
-    button.textContent = tag;
-    button.addEventListener('click', () => {
-      const input = byId('tags');
-      input.value = [...new Set([...input.value.trim().split(/\s+/).filter(Boolean), tag])].join(' ');
-      resetFeed();
-      window.scrollTo(0, 0);
-    });
-    return button;
+  const status = byId('tag-status');
+  status.textContent = 'Loading tag categories…';
+  byId('tag-sheet').hidden = false;
+  byId('show-tags').setAttribute('aria-expanded', 'true');
+  let categoryError = '';
+  try {
+    await loadTagCategories(post.tagNames);
+  } catch (error) {
+    categoryError = error.message;
+  }
+  if (feed?.posts[current] !== post || byId('tag-sheet').hidden) return;
+
+  const grouped = new Map(tagCategoryNames.map((category) => [category, []]));
+  const unclassified = [];
+  for (const tag of post.tagNames) {
+    const category = tagCategoryCache.get(tag);
+    if (typeof category === 'string' && grouped.has(category)) grouped.get(category).push(tag);
+    else unclassified.push(tag);
+  }
+  if (unclassified.length) grouped.set('uncategorized', unclassified);
+  const groups = [...grouped].filter(([, tags]) => tags.length).map(([category, tags]) => {
+    const section = document.createElement('section');
+    section.className = 'tag-category';
+    const heading = document.createElement('h3');
+    heading.textContent = category === 'uncategorized' ? 'Uncategorized' : category[0].toUpperCase() + category.slice(1);
+    const tagList = document.createElement('div');
+    tagList.className = 'tag-category-list';
+    for (const tag of tags) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'secondary';
+      button.textContent = tag;
+      button.addEventListener('click', () => {
+        const input = byId('tags');
+        input.value = [...new Set([...input.value.trim().split(/\s+/).filter(Boolean), tag])].join(' ');
+        resetFeed();
+        window.scrollTo(0, 0);
+      });
+      tagList.append(button);
+    }
+    section.append(heading, tagList);
+    return section;
   });
-  byId('post-tags').replaceChildren(...buttons);
+  byId('post-tags').replaceChildren(...groups);
+  status.textContent = categoryError ? 'Could not load tag categories: ' + categoryError :
+    unclassified.length ? 'Some tag categories were unavailable.' : '';
+  const poolLink = byId('go-to-pool');
+  const poolId = post.pools[0];
+  poolLink.hidden = !poolId;
+  if (poolId) {
+    const poolSearch = new URL(location.pathname, location.origin);
+    poolSearch.searchParams.set('tags', 'pool:' + poolId);
+    poolLink.href = poolSearch.href;
+  }
   byId('tag-sheet').hidden = false;
   byId('show-tags').setAttribute('aria-expanded', 'true');
 }

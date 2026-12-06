@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Bview</title>
-  <link rel="stylesheet" href="./style.css?v=7">
-  <script type="module" src="./app.js?v=8"></script>
+  <link rel="stylesheet" href="./style.css?v=9">
+  <script type="module" src="./app.js?v=11"></script>
 </head>
 <body>
   <header>
@@ -54,7 +54,7 @@
         <p id="key-help">Browsing favorites needs a username. Adding or removing favorites needs an API key, which is saved in this browser and sent to the selected website when you use account features.</p>
         <div class="settings-options">
           <label>Posts per request<select name="limit"><option>24</option><option>48</option><option>75</option><option>100</option></select></label>
-          <label>Thumbnail size<select name="thumb"><option value="preview">Small</option><option value="sample">Medium</option><option value="original">Original</option></select></label>
+          <label>Fallback thumbnail size<select name="thumb"><option value="preview">Small</option><option value="sample">Medium</option><option value="original">Original</option></select></label>
         </div>
         <label>Tile spacing<input name="gap" type="range" min="0" max="14"></label>
         <div class="settings-actions">
@@ -87,6 +87,8 @@
     <section id="tag-sheet" hidden aria-label="Post tags">
       <div class="settings-heading"><h2>Post tags</h2><button id="close-tags" class="secondary" type="button" aria-label="Close tags" title="Close tags"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
       <div id="post-tags"></div>
+      <p id="tag-status" role="status"></p>
+      <a id="go-to-pool" class="button secondary" target="_blank" rel="noopener noreferrer" hidden>Go to pool</a>
     </section>
   </dialog>
 </body>
