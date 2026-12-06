@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Bview</title>
-  <link rel="stylesheet" href="./style.css?v=6">
-  <script type="module" src="./app.js?v=7"></script>
+  <link rel="stylesheet" href="./style.css?v=7">
+  <script type="module" src="./app.js?v=8"></script>
 </head>
 <body>
   <header>
@@ -38,7 +38,7 @@
       </div>
       <form id="search" role="search">
         <input id="tags" type="search" aria-label="Search tags" placeholder="Search tags" value="order:hot" spellcheck="false">
-        <button type="submit">Search</button>
+        <button type="submit" aria-label="Search" title="Search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
       </form>
       <button class="icon secondary" id="favorites" type="button" aria-label="Browse favorites" aria-pressed="false" title="Favorites">♥</button>
     </nav>

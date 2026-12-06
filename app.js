@@ -4,6 +4,7 @@ const viewer = byId('viewer');
 const media = byId('media');
 const form = byId('connection');
 const loadMore = byId('load-more');
+const searchInput = byId('tags');
 const defaults = { site: 'https://e926.net', username: '', limit: 24, thumb: 'preview', gap: 7 };
 const configFields = [...Object.keys(defaults), 'key'];
 
@@ -57,6 +58,49 @@ let moving = false;
 const favoriteStates = new Map();
 const pendingFavorites = new Set();
 let nextRequest = 0;
+let searchMarqueeFrame = 0;
+let searchMarqueeTime = 0;
+let searchMarqueePause = 0;
+let searchMarqueeDirection = 1;
+
+function stopSearchMarquee() {
+  cancelAnimationFrame(searchMarqueeFrame);
+  searchMarqueeFrame = 0;
+  searchMarqueeTime = 0;
+}
+
+function animateSearchMarquee(time) {
+  if (document.activeElement === searchInput || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    stopSearchMarquee();
+    return;
+  }
+  const maxScroll = searchInput.scrollWidth - searchInput.clientWidth;
+  if (maxScroll <= 1) {
+    searchInput.scrollLeft = 0;
+    stopSearchMarquee();
+    return;
+  }
+  if (!searchMarqueeTime) searchMarqueeTime = time;
+  const elapsed = Math.min(time - searchMarqueeTime, 50);
+  searchMarqueeTime = time;
+  if (time >= searchMarqueePause) {
+    searchInput.scrollLeft += searchMarqueeDirection * elapsed * .035;
+    if (searchInput.scrollLeft <= 0 || searchInput.scrollLeft >= maxScroll) {
+      searchInput.scrollLeft = Math.max(0, Math.min(searchInput.scrollLeft, maxScroll));
+      searchMarqueeDirection *= -1;
+      searchMarqueePause = time + 650;
+    }
+  }
+  searchMarqueeFrame = requestAnimationFrame(animateSearchMarquee);
+}
+
+function startSearchMarquee() {
+  stopSearchMarquee();
+  if (document.activeElement !== searchInput) {
+    searchMarqueePause = performance.now() + 700;
+    searchMarqueeFrame = requestAnimationFrame(animateSearchMarquee);
+  }
+}
 
 function route() {
   const settings = location.hash === '#settings';
@@ -497,6 +541,12 @@ byId('search').addEventListener('submit', (event) => {
   resetFeed();
   window.scrollTo(0, 0);
 });
+searchInput.addEventListener('focus', stopSearchMarquee);
+searchInput.addEventListener('blur', startSearchMarquee);
+searchInput.addEventListener('input', () => {
+  if (document.activeElement !== searchInput) startSearchMarquee();
+});
+startSearchMarquee();
 loadMore.addEventListener('click', () => void loadPage());
 byId('close').addEventListener('click', () => viewer.close());
 byId('favorite').addEventListener('click', () => void toggleFavorite());
